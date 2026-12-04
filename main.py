@@ -39,8 +39,29 @@ def validate(text: str) -> None:
         raise ValueError("entry must be a single line with no newline")
 
 
-def main() -> int:
+def budget_total(text: str) -> int:
+    """Sum the $-amounts of the five supply items in the line's shopping
+    list (the part in parentheses) — a self-audit that the plan really
+    spends exactly the $25 it starts with."""
+    import re
+
+    m = re.search(r"\(([^)]*)\)", text)
+    if not m:
+        return 0
+    return sum(int(x) for x in re.findall(r"\$(\d+)", m.group(1)))
+
+
+def main(argv: list[str]) -> int:
     validate(LINE)
+    spent = budget_total(LINE)
+    if spent != 25:
+        raise ValueError(f"supply list must total $25, got ${spent}")
+
+    if "--check" in argv:
+        # Validate and report only; write nothing.
+        print(f"OK: {len(LINE)} characters, supplies total ${spent} of $25")
+        print(LINE)
+        return 0
 
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
@@ -56,10 +77,10 @@ def main() -> int:
         raise ValueError("round-trip check failed: file content differs from entry")
     validate(written)
 
-    print(f"Wrote {path}: {len(LINE)} characters")
+    print(f"Wrote {path}: {len(LINE)} characters, supplies total ${spent} of $25")
     print(LINE)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
