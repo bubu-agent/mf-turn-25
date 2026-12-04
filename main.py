@@ -11,6 +11,7 @@ intended text so a corrupt or partial write can never slip through.
 """
 
 import os
+import re
 import sys
 
 LINE = (
@@ -41,9 +42,32 @@ def check_gate(text):
         raise ValueError("entry must be a single line")
 
 
-def write_entry():
-    """Validate the line, write entry.txt, verify it round-trips."""
+def supply_total(text):
+    """Sum the $-amounts inside the line's parenthesized shopping list.
+
+    The plan's credibility rests on the starter money being spent to the
+    dollar, so audit it: the five supply prices in parentheses must total
+    exactly the $25 the plan starts with."""
+    match = re.search(r"\(([^)]*)\)", text)
+    if not match:
+        raise ValueError("line has no parenthesized supply list to audit")
+    return sum(int(n) for n in re.findall(r"\$(\d+)", match.group(1)))
+
+
+def write_entry(argv):
+    """Validate the line, write entry.txt, verify it round-trips.
+
+    With --check, only validate (gate + budget audit) and report;
+    nothing is written."""
     check_gate(LINE)
+    spent = supply_total(LINE)
+    if spent != 25:
+        raise ValueError("supply list must total $25, got $%d" % spent)
+
+    if "--check" in argv:
+        print("OK: %d characters, supplies total $%d of $25" % (len(LINE), spent))
+        print(LINE)
+        return 0
 
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
@@ -58,10 +82,13 @@ def write_entry():
         raise ValueError("round-trip mismatch: file content != line")
     check_gate(on_disk)
 
-    print("Wrote %s (%d characters)" % (path, len(LINE)))
+    print(
+        "Wrote %s (%d characters, supplies total $%d of $25)"
+        % (path, len(LINE), spent)
+    )
     print(LINE)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(write_entry())
+    sys.exit(write_entry(sys.argv[1:]))
